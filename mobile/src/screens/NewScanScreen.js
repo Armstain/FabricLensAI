@@ -1,0 +1,128 @@
+import { useEffect, useState } from "react";
+import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { colors, fonts } from "../theme";
+import { listSessions, generateRollId } from "../storage/sessions";
+
+const FIELDS = [
+  { key: "rollId", label: "ROLL ID", keyboardType: "default" },
+  { key: "fabricType", label: "FABRIC TYPE", keyboardType: "default" },
+  { key: "lengthM", label: "ROLL LENGTH (M)", keyboardType: "numeric" },
+  { key: "widthM", label: "ROLL WIDTH (M)", keyboardType: "numeric" },
+  { key: "lineSpeedMPerMin", label: "LINE SPEED (M/MIN)", keyboardType: "numeric" },
+];
+
+export default function NewScanScreen({ navigation }) {
+  const [values, setValues] = useState({
+    rollId: "R-2418",
+    fabricType: "Cotton Twill",
+    lengthM: "18",
+    widthM: "1.6",
+    lineSpeedMPerMin: "6",
+  });
+
+  useEffect(() => {
+    listSessions().then((sessions) => {
+      setValues((v) => ({ ...v, rollId: generateRollId(sessions.length) }));
+    });
+  }, []);
+
+  function update(key, text) {
+    setValues((v) => ({ ...v, [key]: text }));
+  }
+
+  function startScan() {
+    navigation.navigate("LiveScan", {
+      rollId: values.rollId.trim() || "R-0000",
+      fabricType: values.fabricType.trim() || "Unknown fabric",
+      lengthM: parseFloat(values.lengthM) || 1,
+      widthM: parseFloat(values.widthM) || 1,
+      lineSpeedMPerMin: parseFloat(values.lineSpeedMPerMin) || 1,
+    });
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.title}>New Scan</Text>
+          <Text style={styles.subtitle}>Set up the roll before starting live inspection.</Text>
+
+          {FIELDS.map((field) => (
+            <View key={field.key} style={styles.field}>
+              <Text style={styles.label}>{field.label}</Text>
+              <TextInput
+                style={styles.input}
+                value={values[field.key]}
+                onChangeText={(text) => update(field.key, text)}
+                keyboardType={field.keyboardType}
+                placeholderTextColor={colors.textMuted}
+              />
+            </View>
+          ))}
+
+          <Pressable style={styles.startButton} onPress={startScan}>
+            <Text style={styles.startButtonText}>Start Scan</Text>
+          </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
+  content: {
+    padding: 20,
+    gap: 4,
+  },
+  title: {
+    fontFamily: fonts.heading,
+    fontSize: 28,
+    color: colors.textPrimary,
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginBottom: 20,
+  },
+  field: {
+    marginBottom: 14,
+  },
+  label: {
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1,
+    color: colors.textSecondary,
+    marginBottom: 6,
+  },
+  input: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 15,
+    color: colors.textPrimary,
+  },
+  startButton: {
+    marginTop: 12,
+    height: 54,
+    borderRadius: 14,
+    backgroundColor: colors.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  startButtonText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 15,
+    color: colors.bg,
+  },
+});

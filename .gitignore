@@ -1,0 +1,20 @@
+# Python (backend)
+backend/venv/
+backend/__pycache__/
+**/__pycache__/
+*.pyc
+
+# Trained model weights — large binary, kept out of git for now.
+# Copy backend/models/my_model.pt manually when setting up a new clone.
+backend/models/*.pt
+
+# Node / Expo (mobile)
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
