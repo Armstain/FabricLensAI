@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, Pressable, StyleSheet, Animated, Easing } from "react-native";
+import { View, Text, Pressable, StyleSheet, Animated, Easing, LayoutAnimation, Platform, UIManager } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { colors, fonts, CLASS_COLORS } from "../theme";
@@ -7,7 +7,17 @@ import { detectImage } from "../api/detect";
 import { severityPointsForDetection } from "../grading";
 import { saveSession, generateSessionId } from "../storage/sessions";
 import BoundingBoxOverlay from "../components/BoundingBoxOverlay";
+import BackendStatusBadge from "../components/BackendStatusBadge";
 import { CAPTURE_GAP_MS } from "../config";
+
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+const BOX_TRANSITION = {
+  duration: 400,
+  update: { type: LayoutAnimation.Types.easeInEaseOut },
+};
 
 export default function LiveScanScreen({ route, navigation }) {
   const { rollId, fabricType, lengthM, widthM, lineSpeedMPerMin } = route.params;
@@ -16,6 +26,7 @@ export default function LiveScanScreen({ route, navigation }) {
   const cameraRef = useRef(null);
   const capturingRef = useRef(false);
   const isActiveRef = useRef(true);
+  const loopStartedRef = useRef(false);
   const startTimeRef = useRef(Date.now());
   const elapsedMsRef = useRef(0);
   const allDetectionsRef = useRef([]);
@@ -26,6 +37,8 @@ export default function LiveScanScreen({ route, navigation }) {
   const [defectCount, setDefectCount] = useState(0);
   const [toast, setToast] = useState(null);
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [debugStats, setDebugStats] = useState({ attempts: 0, notReady: 0, sent: 0, ok: 0, errors: 0, lastError: "" });
 
   const scanLineAnim = useRef(new Animated.Value(0)).current;
 
@@ -52,25 +65,54 @@ export default function LiveScanScreen({ route, navigation }) {
   // Continuous scan: as soon as one capture+detect round trip finishes, fire the
   // next one immediately (see captureAndDetect's finally block) instead of waiting
   // on a fixed interval. Cadence is bounded only by actual round-trip time.
+  //
+  // Only kick off the self-rescheduling chain once the camera permission is granted
+  // AND the native camera session has actually reported ready via onCameraReady —
+  // the ref existing is not enough; calling takePictureAsync before the native
+  // session is truly ready can hang its promise forever instead of erroring.
   useEffect(() => {
     isActiveRef.current = true;
-    captureAndDetect();
+    if (permission?.granted && cameraReady && !loopStartedRef.current) {
+      loopStartedRef.current = true;
+      captureAndDetect();
+    }
     return () => {
       isActiveRef.current = false;
     };
-  }, []);
+  }, [permission?.granted, cameraReady]);
 
   function currentProgressM(elapsed) {
     const elapsedMin = elapsed / 60000;
     return Math.min(lengthM, elapsedMin * lineSpeedMPerMin);
   }
 
+  function withTimeout(promise, ms, label) {
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)),
+    ]);
+  }
+
   async function captureAndDetect() {
-    if (capturingRef.current || !cameraRef.current) return;
+    setDebugStats((s) => ({ ...s, attempts: s.attempts + 1 }));
+    if (capturingRef.current) return;
+    if (!cameraRef.current || !cameraReady) {
+      setDebugStats((s) => ({ ...s, notReady: s.notReady + 1 }));
+      // Camera not mounted/ready yet — retry shortly instead of dying permanently.
+      if (isActiveRef.current) setTimeout(captureAndDetect, CAPTURE_GAP_MS);
+      return;
+    }
     capturingRef.current = true;
     try {
-      const photo = await cameraRef.current.takePictureAsync({ quality: 0.5, skipProcessing: true });
+      const photo = await withTimeout(
+        cameraRef.current.takePictureAsync({ quality: 0.5, skipProcessing: true }),
+        8000,
+        "takePictureAsync"
+      );
+      setDebugStats((s) => ({ ...s, sent: s.sent + 1 }));
       const result = await detectImage(photo.uri);
+      setDebugStats((s) => ({ ...s, ok: s.ok + 1 }));
+      LayoutAnimation.configureNext(BOX_TRANSITION);
       setLiveImageDims({ width: result.image_width, height: result.image_height });
       setLiveDetections(result.detections);
 
@@ -89,7 +131,9 @@ export default function LiveScanScreen({ route, navigation }) {
         setTimeout(() => setToast(null), 3200);
       }
     } catch (err) {
-      console.warn("detect request failed:", err.message);
+      const message = String(err?.message || err);
+      console.warn("detect request failed:", message);
+      setDebugStats((s) => ({ ...s, errors: s.errors + 1, lastError: message }));
     } finally {
       capturingRef.current = false;
       if (isActiveRef.current) {
@@ -144,7 +188,12 @@ export default function LiveScanScreen({ route, navigation }) {
         style={StyleSheet.absoluteFill}
         onLayout={(e) => setPreviewLayout({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
       >
-        <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" />
+        <CameraView
+          ref={cameraRef}
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          onCameraReady={() => setCameraReady(true)}
+        />
 
         <BoundingBoxOverlay
           detections={liveDetections}
@@ -160,15 +209,26 @@ export default function LiveScanScreen({ route, navigation }) {
 
         <SafeAreaView style={styles.overlaySafeArea} pointerEvents="box-none">
           <View style={styles.topBar}>
-            <View style={styles.rollChip}>
-              <Text style={styles.rollChipTitle}>{rollId}</Text>
-              <Text style={styles.rollChipSubtitle}>
-                {fabricType} · {widthM.toFixed(1)} m width
-              </Text>
+            <View style={{ gap: 8 }}>
+              <View style={styles.rollChip}>
+                <Text style={styles.rollChipTitle}>{rollId}</Text>
+                <Text style={styles.rollChipSubtitle}>
+                  {fabricType} · {widthM.toFixed(1)} m width
+                </Text>
+              </View>
+              <BackendStatusBadge />
             </View>
             <Pressable style={styles.cancelChip} onPress={() => navigation.goBack()}>
               <Text style={styles.cancelChipText}>CANCEL</Text>
             </Pressable>
+          </View>
+
+          <View style={styles.debugBox}>
+            <Text style={styles.debugText}>
+              attempts:{debugStats.attempts} notReady:{debugStats.notReady} sent:{debugStats.sent} ok:{debugStats.ok}{" "}
+              errors:{debugStats.errors}
+            </Text>
+            {!!debugStats.lastError && <Text style={styles.debugText}>lastError: {debugStats.lastError}</Text>}
           </View>
 
           {toast && (
@@ -296,6 +356,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.textSecondary,
     letterSpacing: 1,
+  },
+  debugBox: {
+    marginHorizontal: 14,
+    marginTop: 8,
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: "rgba(10,11,13,0.72)",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  debugText: {
+    fontFamily: fonts.mono,
+    fontSize: 9,
+    color: colors.textMono,
   },
   toast: {
     position: "absolute",

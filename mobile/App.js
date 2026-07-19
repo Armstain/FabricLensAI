@@ -25,6 +25,8 @@ import ResultsScreen from "./src/screens/ResultsScreen";
 import HistoryScreen from "./src/screens/HistoryScreen";
 import DashboardScreen from "./src/screens/DashboardScreen";
 
+import { onDeviceScanAvailable, OnDeviceScanScreen } from "./src/ondevice/available";
+
 const Tab = createBottomTabNavigator();
 const ScanStack = createNativeStackNavigator();
 const HistoryStack = createNativeStackNavigator();
@@ -46,6 +48,7 @@ function ScanStackNavigator() {
     <ScanStack.Navigator screenOptions={{ headerShown: false }}>
       <ScanStack.Screen name="NewScan" component={NewScanScreen} />
       <ScanStack.Screen name="LiveScan" component={LiveScanScreen} />
+      {onDeviceScanAvailable && <ScanStack.Screen name="OnDeviceScan" component={OnDeviceScanScreen} />}
       <ScanStack.Screen name="Results" component={ResultsScreen} />
     </ScanStack.Navigator>
   );

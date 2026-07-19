@@ -17,9 +17,20 @@ export default function BoundingBoxOverlay({ detections, imageWidth, imageHeight
         const width = Math.max(0, (x2 - x1) * scaleX);
         const height = Math.max(0, (y2 - y1) * scaleY);
 
+        // Labels are wider than most narrow boxes, so anchor position based on
+        // how close the box is to the screen edges instead of always pinning
+        // above-left — otherwise the text runs off-screen or under the top UI.
+        const nearTopEdge = top < 26;
+        const nearRightEdge = left + width > displayWidth - 110;
+
+        const labelPositionStyle = nearTopEdge
+          ? { top: 4 }
+          : { top: -24 };
+        Object.assign(labelPositionStyle, nearRightEdge ? { right: -2 } : { left: -2 });
+
         return (
           <View key={index} style={[styles.box, { left, top, width, height, borderColor: color }]}>
-            <Text style={[styles.label, { backgroundColor: color }]}>
+            <Text style={[styles.label, labelPositionStyle, { backgroundColor: color }]}>
               {detection.class.toUpperCase()} · {detection.confidence.toFixed(2)}
             </Text>
           </View>
@@ -37,14 +48,15 @@ const styles = StyleSheet.create({
   },
   label: {
     position: "absolute",
-    top: -21,
-    left: -2,
     color: colors.bg,
     fontFamily: fonts.monoSemiBold,
-    fontSize: 10,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 3,
+    fontSize: 12,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 4,
     overflow: "hidden",
+    textShadowColor: "rgba(0,0,0,0.25)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 1,
   },
 });

@@ -1,13 +1,20 @@
 import logging
+import os
 import time
 
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from PIL import Image
 from ultralytics import YOLO
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("fabricai")
+
+# Temporary debug aid: saves every uploaded photo so we can inspect exactly what
+# the model receives from the phone. Remove once capture is confirmed working.
+CAPTURES_DIR = "captures"
+os.makedirs(CAPTURES_DIR, exist_ok=True)
 
 app = FastAPI(title="FabricAI Backend")
 
@@ -26,11 +33,26 @@ def health():
     return {"status": "ok", "classes": model.names}
 
 
+# The mobile app downloads the TFLite model from here at runtime instead of
+# bundling it into the APK — lets us ship model updates without an app rebuild.
+TFLITE_PATH = "models/my_model_float32.tflite"
+
+
+@app.get("/model.tflite")
+def get_tflite_model():
+    if not os.path.exists(TFLITE_PATH):
+        raise HTTPException(status_code=404, detail="TFLite model not exported yet")
+    return FileResponse(TFLITE_PATH, media_type="application/octet-stream", filename="my_model_float32.tflite")
+
+
 @app.post("/detect")
 async def detect(file: UploadFile = File(...)):
     start = time.time()
     image = Image.open(file.file).convert("RGB")
     image_width, image_height = image.size
+
+    capture_path = os.path.join(CAPTURES_DIR, f"{int(time.time() * 1000)}.jpg")
+    image.save(capture_path, "JPEG")
 
     results = model(image)[0]
     detections = []

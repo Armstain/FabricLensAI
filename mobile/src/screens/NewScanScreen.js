@@ -3,6 +3,8 @@ import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, KeyboardAvoid
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, fonts } from "../theme";
 import { listSessions, generateRollId } from "../storage/sessions";
+import BackendStatusBadge from "../components/BackendStatusBadge";
+import { onDeviceScanAvailable } from "../ondevice/available";
 
 const FIELDS = [
   { key: "rollId", label: "ROLL ID", keyboardType: "default" },
@@ -32,7 +34,9 @@ export default function NewScanScreen({ navigation }) {
   }
 
   function startScan() {
-    navigation.navigate("LiveScan", {
+    // Prefer on-device inference when the native build supports it (EAS dev
+    // client / production APK); Expo Go falls back to server-side detection.
+    navigation.navigate(onDeviceScanAvailable ? "OnDeviceScan" : "LiveScan", {
       rollId: values.rollId.trim() || "R-0000",
       fabricType: values.fabricType.trim() || "Unknown fabric",
       lengthM: parseFloat(values.lengthM) || 1,
@@ -47,6 +51,9 @@ export default function NewScanScreen({ navigation }) {
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.title}>New Scan</Text>
           <Text style={styles.subtitle}>Set up the roll before starting live inspection.</Text>
+          <View style={{ marginBottom: 16 }}>
+            <BackendStatusBadge />
+          </View>
 
           {FIELDS.map((field) => (
             <View key={field.key} style={styles.field}>

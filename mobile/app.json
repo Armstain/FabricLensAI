@@ -10,6 +10,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.fabricai.scanner",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -26,6 +27,13 @@
         "expo-camera",
         {
           "cameraPermission": "FabricAI needs camera access to scan fabric rolls for defects."
+        }
+      ],
+      "react-native-fast-tflite",
+      [
+        "react-native-vision-camera",
+        {
+          "cameraPermissionText": "FabricAI needs camera access to scan fabric rolls for defects."
         }
       ]
     ]
