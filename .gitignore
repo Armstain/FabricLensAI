@@ -7,6 +7,13 @@ backend/__pycache__/
 # Trained model weights — large binary, kept out of git for now.
 # Copy backend/models/my_model.pt manually when setting up a new clone.
 backend/models/*.pt
+backend/models/*.tflite
+backend/*.apk
+backend/captures/
+mobile/assets/models/*.tflite
+mobile/android/app/build/
+mobile/android/app/.cxx/
+mobile/android/local.properties
 
 # Node / Expo (mobile)
 mobile/node_modules/
@@ -18,4 +25,5 @@ npm-debug.log*
 # OS
 .DS_Store
 Thumbs.db
-backend/captures/
+# IDE
+.idea/

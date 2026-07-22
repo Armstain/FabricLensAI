@@ -1,13 +1,16 @@
 {
   "expo": {
     "name": "Fabric Defect Scanner",
-    "slug": "fabric-defect-scanner",
+    "slug": "adnan",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "FabricAI needs camera access to scan fabric rolls for defects."
+      }
     },
     "android": {
       "package": "com.fabricai.scanner",
@@ -16,7 +19,11 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -35,7 +42,22 @@
         {
           "cameraPermissionText": "FabricAI needs camera access to scan fabric rolls for defects."
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/MascoLogo_Original.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF"
+        }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d5f0b866-fa58-4da6-afc5-ab3f26ddb1a7"
+      }
+    },
+    "owner": "armstains-team"
   }
 }

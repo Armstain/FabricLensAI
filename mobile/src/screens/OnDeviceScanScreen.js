@@ -10,8 +10,7 @@ import { colors, fonts, CLASS_COLORS } from "../theme";
 import { severityPointsForDetection } from "../grading";
 import { saveSession, generateSessionId } from "../storage/sessions";
 import BoundingBoxOverlay from "../components/BoundingBoxOverlay";
-import { API_BASE_URL } from "../config";
-import { parseYoloOutput, CLASS_NAMES } from "../ondevice/postprocess";
+import { parseYoloOutput, hwcToChw, CLASS_NAMES } from "../ondevice/postprocess";
 
 const MODEL_INPUT_SIZE = 320;
 const CONF_THRESHOLD = 0.35;
@@ -25,9 +24,9 @@ export default function OnDeviceScanScreen({ route, navigation }) {
   const { hasPermission, requestPermission } = useCameraPermission();
   const device = useCameraDevice("back");
 
-  // Model is downloaded from the backend at runtime (not bundled in the APK)
-  // so model updates never require an app rebuild.
-  const tflite = useTensorflowModel({ url: `${API_BASE_URL}/model.tflite` });
+  // Bundled into the APK at build time — the app never needs to reach any
+  // backend server for detection to work (works fully offline, anywhere).
+  const tflite = useTensorflowModel(require("../../assets/models/my_model_float32.tflite"));
   const model = tflite.state === "loaded" ? tflite.model : undefined;
 
   const startTimeRef = useRef(Date.now());
@@ -44,22 +43,9 @@ export default function OnDeviceScanScreen({ route, navigation }) {
   const [fps, setFps] = useState(0);
   const [isActive, setIsActive] = useState(true);
 
-  const scanLineAnim = useRef(new Animated.Value(0)).current;
-
   useEffect(() => {
     if (!hasPermission) requestPermission();
   }, [hasPermission]);
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(scanLineAnim, { toValue: 1, duration: 1700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(scanLineAnim, { toValue: 0, duration: 1700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, []);
 
   useEffect(() => {
     const tick = setInterval(() => {
@@ -140,7 +126,9 @@ export default function OnDeviceScanScreen({ route, navigation }) {
           rotation,
         });
 
-        const outputs = model.runSync([resized]);
+        // Model input is NCHW (channel-planar); resize() gives HWC (interleaved).
+        const chwInput = hwcToChw(resized, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE);
+        const outputs = model.runSync([chwInput]);
         const detections = parseYoloOutput(outputs[0], CLASS_NAMES.length, CONF_THRESHOLD, IOU_THRESHOLD, MAX_DETECTIONS);
         onDetections(detections);
       });
@@ -187,13 +175,8 @@ export default function OnDeviceScanScreen({ route, navigation }) {
   const progressM = currentProgressM(elapsedMs);
   const progressPct = lengthM > 0 ? Math.min(100, (progressM / lengthM) * 100) : 0;
 
-  const scanLineTranslateY = scanLineAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [previewLayout.height * 0.06, previewLayout.height * 0.94],
-  });
-
   const modelStatusLabel =
-    tflite.state === "loaded" ? `ON-DEVICE · ${fps} fps` : tflite.state === "error" ? "MODEL DOWNLOAD FAILED" : "DOWNLOADING MODEL…";
+    tflite.state === "loaded" ? `ON-DEVICE · ${fps} fps` : tflite.state === "error" ? "MODEL LOAD FAILED" : "LOADING MODEL…";
   const modelStatusColor = tflite.state === "loaded" ? colors.success : tflite.state === "error" ? colors.danger : colors.textSecondary;
 
   return (
@@ -210,10 +193,6 @@ export default function OnDeviceScanScreen({ route, navigation }) {
           imageHeight={1}
           displayWidth={previewLayout.width}
           displayHeight={previewLayout.height}
-        />
-
-        <Animated.View
-          style={[styles.scanLine, { width: previewLayout.width - 40, transform: [{ translateY: scanLineTranslateY }] }]}
         />
 
         <SafeAreaView style={styles.overlaySafeArea} pointerEvents="box-none">

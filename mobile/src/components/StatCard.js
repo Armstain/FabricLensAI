@@ -22,6 +22,7 @@ const styles = StyleSheet.create({
   value: {
     fontFamily: fonts.monoSemiBold,
     fontSize: 22,
+    fontVariant: ["tabular-nums"],
   },
   label: {
     fontFamily: fonts.body,

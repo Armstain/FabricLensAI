@@ -5,7 +5,7 @@ import time
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from PIL import Image
+from PIL import Image, ImageOps
 from ultralytics import YOLO
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -38,6 +38,16 @@ def health():
 TFLITE_PATH = "models/my_model_float32.tflite"
 
 
+APK_PATH = "app-release.apk"
+
+
+@app.get("/app-release.apk")
+def get_release_apk():
+    if not os.path.exists(APK_PATH):
+        raise HTTPException(status_code=404, detail="APK not placed on backend yet")
+    return FileResponse(APK_PATH, media_type="application/vnd.android.package-archive", filename="fabric-defect-scanner.apk")
+
+
 @app.get("/model.tflite")
 def get_tflite_model():
     if not os.path.exists(TFLITE_PATH):
@@ -48,7 +58,8 @@ def get_tflite_model():
 @app.post("/detect")
 async def detect(file: UploadFile = File(...)):
     start = time.time()
-    image = Image.open(file.file).convert("RGB")
+    raw_image = Image.open(file.file)
+    image = ImageOps.exif_transpose(raw_image).convert("RGB")
     image_width, image_height = image.size
 
     capture_path = os.path.join(CAPTURES_DIR, f"{int(time.time() * 1000)}.jpg")

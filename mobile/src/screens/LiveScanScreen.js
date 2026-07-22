@@ -40,18 +40,7 @@ export default function LiveScanScreen({ route, navigation }) {
   const [cameraReady, setCameraReady] = useState(false);
   const [debugStats, setDebugStats] = useState({ attempts: 0, notReady: 0, sent: 0, ok: 0, errors: 0, lastError: "" });
 
-  const scanLineAnim = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(scanLineAnim, { toValue: 1, duration: 1700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(scanLineAnim, { toValue: 0, duration: 1700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, []);
 
   useEffect(() => {
     const tick = setInterval(() => {
@@ -105,7 +94,7 @@ export default function LiveScanScreen({ route, navigation }) {
     capturingRef.current = true;
     try {
       const photo = await withTimeout(
-        cameraRef.current.takePictureAsync({ quality: 0.5, skipProcessing: true }),
+        cameraRef.current.takePictureAsync({ quality: 0.5, shutterSound: false, skipProcessing: true }),
         8000,
         "takePictureAsync"
       );
@@ -177,11 +166,6 @@ export default function LiveScanScreen({ route, navigation }) {
   const progressM = currentProgressM(elapsedMs);
   const progressPct = lengthM > 0 ? Math.min(100, (progressM / lengthM) * 100) : 0;
 
-  const scanLineTranslateY = scanLineAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [previewLayout.height * 0.06, previewLayout.height * 0.94],
-  });
-
   return (
     <View style={styles.container}>
       <View
@@ -192,6 +176,7 @@ export default function LiveScanScreen({ route, navigation }) {
           ref={cameraRef}
           style={StyleSheet.absoluteFill}
           facing="back"
+          shutterSound={false}
           onCameraReady={() => setCameraReady(true)}
         />
 
@@ -201,10 +186,6 @@ export default function LiveScanScreen({ route, navigation }) {
           imageHeight={liveImageDims.height}
           displayWidth={previewLayout.width}
           displayHeight={previewLayout.height}
-        />
-
-        <Animated.View
-          style={[styles.scanLine, { width: previewLayout.width - 40, transform: [{ translateY: scanLineTranslateY }] }]}
         />
 
         <SafeAreaView style={styles.overlaySafeArea} pointerEvents="box-none">

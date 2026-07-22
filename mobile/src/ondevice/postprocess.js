@@ -9,6 +9,23 @@
 
 export const CLASS_NAMES = ["Hole", "Missing Yarn", "Spot"];
 
+// The model's input tensor is [1, 3, 320, 320] — NCHW, channel-planar (PyTorch's
+// native layout) — but vision-camera-resize-plugin outputs HWC (interleaved RGB
+// per pixel), which is the normal layout for image data. Repack before inference
+// or the model reads channel-scrambled garbage.
+export function hwcToChw(hwc, width, height) {
+  "worklet";
+  const plane = width * height;
+  const chw = new Float32Array(plane * 3);
+  for (let i = 0; i < plane; i++) {
+    const base = i * 3;
+    chw[i] = hwc[base];
+    chw[plane + i] = hwc[base + 1];
+    chw[2 * plane + i] = hwc[base + 2];
+  }
+  return chw;
+}
+
 export function iou(a, b) {
   "worklet";
   const x1 = Math.max(a.x1, b.x1);

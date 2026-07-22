@@ -74,7 +74,7 @@ export default function HistoryScreen({ navigation }) {
         {FILTERS.map((f) => (
           <Pressable
             key={f}
-            style={[styles.chip, filter === f && styles.chipActive]}
+            style={({ pressed }) => [styles.chip, filter === f && styles.chipActive, pressed && { transform: [{ scale: 0.95 }] }]}
             onPress={() => setFilter(f)}
           >
             <Text style={[styles.chipText, filter === f && styles.chipTextActive]}>{f}</Text>

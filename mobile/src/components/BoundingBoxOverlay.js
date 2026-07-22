@@ -25,14 +25,20 @@ export default function BoundingBoxOverlay({ detections, imageWidth, imageHeight
 
         const labelPositionStyle = nearTopEdge
           ? { top: 4 }
-          : { top: -24 };
-        Object.assign(labelPositionStyle, nearRightEdge ? { right: -2 } : { left: -2 });
+          : { top: -26 };
+        if (nearRightEdge) {
+          labelPositionStyle.right = 0;
+        } else {
+          labelPositionStyle.left = 0;
+        }
 
         return (
           <View key={index} style={[styles.box, { left, top, width, height, borderColor: color }]}>
-            <Text style={[styles.label, labelPositionStyle, { backgroundColor: color }]}>
-              {detection.class.toUpperCase()} · {detection.confidence.toFixed(2)}
-            </Text>
+            <View style={[styles.labelBadge, labelPositionStyle, { backgroundColor: color }]}>
+              <Text style={styles.labelText}>
+                {detection.class.toUpperCase()} · {detection.confidence.toFixed(2)}
+              </Text>
+            </View>
           </View>
         );
       })}
@@ -44,19 +50,28 @@ const styles = StyleSheet.create({
   box: {
     position: "absolute",
     borderWidth: 2,
-    borderRadius: 3,
+    borderRadius: 4,
   },
-  label: {
+  labelBadge: {
     position: "absolute",
-    color: colors.bg,
-    fontFamily: fonts.monoSemiBold,
-    fontSize: 12,
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 4,
-    overflow: "hidden",
-    textShadowColor: "rgba(0,0,0,0.25)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 1,
+    minWidth: 100,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.35,
+    shadowRadius: 2,
+    elevation: 4,
+  },
+  labelText: {
+    color: "#000000",
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+    letterSpacing: 0.3,
+    fontVariant: ["tabular-nums"],
   },
 });

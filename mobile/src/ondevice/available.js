@@ -4,11 +4,22 @@
 export let onDeviceScanAvailable = false;
 export let OnDeviceScanScreen = null;
 
-try {
-  require("react-native-vision-camera").Camera.getAvailableCameraDevices();
-  OnDeviceScanScreen = require("../screens/OnDeviceScanScreen").default;
-  onDeviceScanAvailable = true;
-} catch (e) {
-  OnDeviceScanScreen = null;
-  onDeviceScanAvailable = false;
+// Safely detect Expo Go environment
+const isExpoGo = Boolean(
+  typeof global !== "undefined" &&
+    (global.__expo?.manifest || global.ExpoModules?.ExpoGo || global.__EXPO_NOT_DEV__)
+);
+
+if (!isExpoGo) {
+  try {
+    const VisionCamera = require("react-native-vision-camera");
+    if (VisionCamera && VisionCamera.Camera) {
+      VisionCamera.Camera.getAvailableCameraDevices();
+      OnDeviceScanScreen = require("../screens/OnDeviceScanScreen").default;
+      onDeviceScanAvailable = true;
+    }
+  } catch (e) {
+    OnDeviceScanScreen = null;
+    onDeviceScanAvailable = false;
+  }
 }

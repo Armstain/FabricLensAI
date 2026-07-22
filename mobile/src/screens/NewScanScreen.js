@@ -52,7 +52,14 @@ export default function NewScanScreen({ navigation }) {
           <Text style={styles.title}>New Scan</Text>
           <Text style={styles.subtitle}>Set up the roll before starting live inspection.</Text>
           <View style={{ marginBottom: 16 }}>
-            <BackendStatusBadge />
+            {onDeviceScanAvailable ? (
+              <View style={styles.onDeviceBadge}>
+                <View style={styles.onDeviceDot} />
+                <Text style={styles.onDeviceBadgeText}>ON-DEVICE MODEL · NO BACKEND NEEDED</Text>
+              </View>
+            ) : (
+              <BackendStatusBadge />
+            )}
           </View>
 
           {FIELDS.map((field) => (
@@ -68,7 +75,7 @@ export default function NewScanScreen({ navigation }) {
             </View>
           ))}
 
-          <Pressable style={styles.startButton} onPress={startScan}>
+          <Pressable style={({ pressed }) => [styles.startButton, pressed && { transform: [{ scale: 0.98 }], opacity: 0.9 }]} onPress={startScan}>
             <Text style={styles.startButtonText}>Start Scan</Text>
           </Pressable>
         </ScrollView>
@@ -78,6 +85,30 @@ export default function NewScanScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  onDeviceBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    alignSelf: "flex-start",
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  onDeviceDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.success,
+  },
+  onDeviceBadgeText: {
+    fontFamily: fonts.monoSemiBold,
+    fontSize: 10,
+    letterSpacing: 1,
+    color: colors.success,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.bg,

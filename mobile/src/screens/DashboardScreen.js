@@ -137,10 +137,10 @@ export default function DashboardScreen() {
         </View>
 
         <View style={styles.exportRow}>
-          <Pressable style={styles.exportSecondary} onPress={showExportStub}>
+          <Pressable style={({ pressed }) => [styles.exportSecondary, pressed && { transform: [{ scale: 0.97 }], opacity: 0.9 }]} onPress={showExportStub}>
             <Text style={styles.exportSecondaryText}>Export CSV</Text>
           </Pressable>
-          <Pressable style={styles.exportPrimary} onPress={showExportStub}>
+          <Pressable style={({ pressed }) => [styles.exportPrimary, pressed && { transform: [{ scale: 0.97 }], opacity: 0.9 }]} onPress={showExportStub}>
             <Text style={styles.exportPrimaryText}>Export PDF</Text>
           </Pressable>
         </View>
